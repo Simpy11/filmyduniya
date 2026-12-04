@@ -4,7 +4,7 @@ import { motion, useScroll, useTransform } from "framer-motion";
 import { stills } from "../data/content.js";
 import { useMotion } from "./MotionContext.jsx";
 
-function ScrollMomentImage({ image, loading }) {
+function ScrollMomentImage({ image }) {
   const ref = useRef(null);
   const { paused } = useMotion();
   const { scrollYProgress } = useScroll({
@@ -19,7 +19,7 @@ function ScrollMomentImage({ image, loading }) {
       ref={ref}
       style={{ y: paused ? 0 : y }}
     >
-      <img src={image.src} alt={image.alt} loading={loading} />
+      <img src={image.src} alt={image.alt} loading="lazy" decoding="async" />
     </motion.div>
   );
 }
@@ -90,9 +90,9 @@ export default function StillsGallery({
             onClick={() => setActiveIndex(index)}
           >
             {index === parallaxIndex ? (
-              <ScrollMomentImage image={image} loading={index > 2 ? "lazy" : "eager"} />
+              <ScrollMomentImage image={image} />
             ) : (
-              <img src={image.src} alt={image.alt} loading={index > 2 ? "lazy" : "eager"} />
+              <img src={image.src} alt={image.alt} loading="lazy" decoding="async" />
             )}
           </button>
         ))}

@@ -62,7 +62,7 @@ function AppContent() {
           Skip to content
         </a>
         <Header />
-        {location.pathname === "/" && <ScrollThread />}
+        {(location.pathname === "/" || location.pathname === "/about") && <ScrollThread />}
         <RouteContent />
         <Footer />
       </>

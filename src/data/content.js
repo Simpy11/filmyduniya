@@ -44,10 +44,34 @@ const stillDescriptions = [
   "Illustrative stock photograph of a production crew setting up a cinema camera outdoors.",
 ];
 
-export const stills = stillDescriptions.map((alt, index) => ({
-  src: `/images/stills/still-${String(index + 1).padStart(2, "0")}.jpg`,
-  alt,
-}));
+const stillDimensions = [
+  [1800, 1200],
+  [1800, 2400],
+  [1800, 2700],
+  [1600, 900],
+  [1600, 1067],
+  [1600, 1067],
+  [1600, 1067],
+  [1600, 1067],
+  [1600, 2071],
+  [1800, 1200],
+  [1600, 1067],
+  [1600, 900],
+];
+
+export const stills = stillDescriptions.map((alt, index) => {
+  const number = String(index + 1).padStart(2, "0");
+  const [width, height] = stillDimensions[index];
+  return {
+    src: `/images/stills/still-${number}.jpg`,
+    optimizedSrcSet: [320, 640, 1200]
+      .map((size) => `/images/stills/optimized/still-${number}-${size}.webp ${size}w`)
+      .join(", "),
+    width,
+    height,
+    alt,
+  };
+});
 
 export const services = [
   {

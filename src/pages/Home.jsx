@@ -1,13 +1,13 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import {
-  ArrowDown,
-  ArrowDownRight,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUp,
-  ArrowUpRight,
-  RotateCcw,
-} from "lucide-react";
+  motion,
+  useMotionValue,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from "framer-motion";
+import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import Filmography from "../components/Filmography.jsx";
 import InquiryForm from "../components/InquiryForm.jsx";
@@ -18,9 +18,6 @@ import TeamGallery from "../components/TeamGallery.jsx";
 import StillsGallery from "../components/StillsGallery.jsx";
 import { SectionHeading } from "../components/Site.jsx";
 import { email, films, offices, services, stills, team } from "../data/content.js";
-
-const panLimit = 180;
-const artworkTiles = stills.slice(0, 5);
 
 const principles = [
   {
@@ -53,206 +50,176 @@ const principles = [
   },
 ];
 
+function HeroPhotoFrame({
+  image,
+  className,
+  depth,
+  index,
+  isMotionPaused,
+  pointerX,
+  pointerY,
+}) {
+  const x = useSpring(useTransform(pointerX, (value) => value * depth), {
+    stiffness: 150,
+    damping: 26,
+    mass: 0.45,
+  });
+  const y = useSpring(useTransform(pointerY, (value) => value * depth), {
+    stiffness: 150,
+    damping: 26,
+    mass: 0.45,
+  });
+
+  return (
+    <motion.figure
+      className={`hero-collage__frame ${className}`}
+      style={{
+        x: isMotionPaused ? 0 : x,
+        y: isMotionPaused ? 0 : y,
+        animationDelay: `${index * 150}ms`,
+        animationPlayState: isMotionPaused ? "paused" : "running",
+      }}
+    >
+      <div
+        className={`hero-collage__photo${index === 0 ? " hero-collage__photo--lead" : ""}`}
+        style={{ animationPlayState: isMotionPaused ? "paused" : "running" }}
+      >
+        <img
+          src={image.src}
+          alt={image.alt}
+          fetchPriority={index === 0 ? "high" : "auto"}
+          decoding="async"
+        />
+      </div>
+    </motion.figure>
+  );
+}
+
 function HeroArtwork() {
   const { paused } = useMotion();
-  const [pan, setPan] = useState({ x: 0, y: 0 });
-  const [pointer, setPointer] = useState({ x: 0, y: 0 });
-  const [cursor, setCursor] = useState({ x: 0, y: 0, active: false });
-  const [controlsOpen, setControlsOpen] = useState(false);
-  const dragOrigin = useRef(null);
+  const reduceMotion = useReducedMotion();
+  const heroRef = useRef(null);
+  const pointerX = useMotionValue(0);
+  const pointerY = useMotionValue(0);
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ["start start", "end start"],
+  });
+  const exitOpacity = useTransform(scrollYProgress, [0.72, 1], [1, 0]);
+  const isMotionPaused = paused || reduceMotion;
+  const layers = [
+    { image: stills[5], className: "hero-collage__frame--lead", depth: 2 },
+    { image: stills[0], className: "hero-collage__frame--camera", depth: 7 },
+    { image: stills[3], className: "hero-collage__frame--crew", depth: 10 },
+  ];
 
-  function moveArtwork(x, y) {
-    setPan((current) => ({
-      x: Math.max(-panLimit, Math.min(panLimit, current.x + x)),
-      y: Math.max(-panLimit, Math.min(panLimit, current.y + y)),
-    }));
-  }
-
-  function resetArtwork() {
-    setPan({ x: 0, y: 0 });
-    setPointer({ x: 0, y: 0 });
-  }
-
-  function handlePointerDown(event) {
-    if (event.button !== 0) return;
-    dragOrigin.current = { x: event.clientX, y: event.clientY };
-    event.currentTarget.setPointerCapture(event.pointerId);
-  }
+  useEffect(() => {
+    if (!isMotionPaused) return;
+    pointerX.set(0);
+    pointerY.set(0);
+  }, [isMotionPaused, pointerX, pointerY]);
 
   function handlePointerMove(event) {
-    if (dragOrigin.current) {
-      const dx = event.clientX - dragOrigin.current.x;
-      const dy = event.clientY - dragOrigin.current.y;
-      dragOrigin.current = { x: event.clientX, y: event.clientY };
-      moveArtwork(dx * 0.8, dy * 0.8);
-      return;
-    }
-
-    if (event.target.closest(".artwork-tools")) return;
-
-    if (event.pointerType === "mouse") {
-      const bounds = event.currentTarget.getBoundingClientRect();
-      const x = event.clientX - bounds.left;
-      const y = event.clientY - bounds.top;
-      setPointer({
-        x: (x / bounds.width - 0.5) * 2,
-        y: (y / bounds.height - 0.5) * 2,
-      });
-      setCursor({ x, y, active: true });
-    }
-  }
-
-  function endPointer(event) {
-    dragOrigin.current = null;
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-  }
-
-  function handleCanvasKeyDown(event) {
-    if (event.target !== event.currentTarget) return;
-    const step = event.shiftKey ? 72 : 40;
-    const moves = {
-      ArrowLeft: [-step, 0],
-      ArrowRight: [step, 0],
-      ArrowUp: [0, -step],
-      ArrowDown: [0, step],
-    };
-
-    if (event.key === "Home") {
-      event.preventDefault();
-      resetArtwork();
-      return;
-    }
-
-    if (moves[event.key]) {
-      event.preventDefault();
-      moveArtwork(...moves[event.key]);
-    }
+    if (isMotionPaused || event.pointerType !== "mouse") return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    pointerX.set(((event.clientX - bounds.left) / bounds.width - 0.5) * 2);
+    pointerY.set(((event.clientY - bounds.top) / bounds.height - 0.5) * 2);
   }
 
   return (
-    <section className="immersive-hero" aria-labelledby="home-title">
+    <motion.section
+      className={`immersive-hero${isMotionPaused ? " is-motion-paused" : ""}`}
+      ref={heroRef}
+      aria-labelledby="home-title"
+      style={isMotionPaused ? undefined : { opacity: exitOpacity }}
+    >
       <div className="immersive-hero-copy">
-        <p className="eyebrow"><span /> New Delhi · London</p>
-        <h1 id="home-title">
-          Film production
-          <span>across South Asia.</span>
-        </h1>
-        <p className="immersive-hero-lead">
-          Line production and post-production support from New Delhi and London.
+        <p className="hero-kicker">
+          <span className="hero-kicker__line" aria-hidden="true" />
+          New Delhi · London
         </p>
-        <div className="button-row immersive-hero-actions">
-          <Link className="button button--primary" to="/contact#contact-form">
-            Start a project <ArrowUpRight size={18} aria-hidden="true" />
+        <motion.h1
+          id="home-title"
+          initial={isMotionPaused ? false : "hidden"}
+          animate="visible"
+          variants={{
+            hidden: {},
+            visible: { transition: { staggerChildren: 0.16, delayChildren: 0.2 } },
+          }}
+        >
+          <motion.span
+            className="hero-title-line"
+            variants={{
+              hidden: { opacity: 0, y: 34 },
+              visible: {
+                opacity: 1,
+                y: 0,
+                transition: { duration: 0.78, ease: [0.22, 1, 0.36, 1] },
+              },
+            }}
+          >
+            FILMING STORIES.
+          </motion.span>
+          <motion.span
+            className="hero-title-line hero-title-line--accent"
+            variants={{
+              hidden: { opacity: 0, y: 34 },
+              visible: {
+                opacity: 1,
+                y: 0,
+                transition: { duration: 0.78, ease: [0.22, 1, 0.36, 1] },
+              },
+            }}
+          >
+            BUILDING WORLDS.
+          </motion.span>
+        </motion.h1>
+        <p className="immersive-hero-lead">
+          International film and television production and line-production services across South
+          Asia.
+        </p>
+        <nav className="immersive-hero-actions" aria-label="Featured pages">
+          <Link className="hero-cta-link" to="/work">
+            Explore Our Work <ArrowUpRight size={17} aria-hidden="true" />
           </Link>
-          <Link className="button button--secondary" to="/work">
-            See selected work <ArrowDownRight size={17} aria-hidden="true" />
+          <Link className="hero-cta-link" to="/services">
+            Discover Our Services <ArrowUpRight size={17} aria-hidden="true" />
           </Link>
-        </div>
-        <div className="immersive-hero-phones">
-          {offices.map((office) => (
-            <a href={office.tel} key={office.name}>
-              <span>{office.name}</span>
-              {office.phone}
-            </a>
-          ))}
-        </div>
+        </nav>
       </div>
 
       <div
-        className={`artwork-canvas${paused ? " is-paused" : ""}`}
-        role="region"
-        aria-label="Interactive production artwork. Drag or use the arrow keys to move the images; press Home to reset."
-        tabIndex={0}
-        onKeyDown={handleCanvasKeyDown}
-        onPointerDown={handlePointerDown}
+        className="hero-collage"
+        role="group"
+        aria-label="Film crews and cinema cameras on location"
         onPointerMove={handlePointerMove}
-        onPointerUp={endPointer}
-        onPointerCancel={endPointer}
         onPointerLeave={() => {
-          if (!dragOrigin.current) {
-            setPointer({ x: 0, y: 0 });
-            setCursor((current) => ({ ...current, active: false }));
-          }
+          pointerX.set(0);
+          pointerY.set(0);
         }}
       >
-        <div className="artwork-tiles">
-          {artworkTiles.map((image, index) => {
-            const depth = 0.22 + index * 0.09;
-            const x = pan.x * depth + pointer.x * 9 * depth;
-            const y = pan.y * depth + pointer.y * 9 * depth;
-            return (
-              <div
-                className={`artwork-tile artwork-tile--${index + 1}`}
-                key={image.src}
-                style={{
-                  transform: `translate3d(${x}px, ${y}px, 0)`,
-                  transitionDuration: paused ? "0ms" : undefined,
-                }}
-              >
-                <div className="artwork-photo" style={{ animationDelay: `${index * -0.8}s` }}>
-                  <img src={image.src} alt={image.alt} fetchPriority={index === 0 ? "high" : "auto"} />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="artwork-orbit-labels" aria-hidden="true">
-          <span>Pre-production</span>
-          <span>Production</span>
-          <span>Post-production</span>
-        </div>
-        <span
-          className={`artwork-cursor-label${cursor.active ? " is-visible" : ""}`}
-          style={{ left: cursor.x, top: cursor.y }}
-          aria-hidden="true"
-        >
-          Drag to explore
-        </span>
-
-        <div className="artwork-tools" onPointerDown={(event) => event.stopPropagation()}>
-          <div className="artwork-tools-row">
-            <button
-              className="artwork-explore"
-              type="button"
-              aria-expanded={controlsOpen}
-              aria-controls="artwork-pan-controls"
-              onClick={() => setControlsOpen((open) => !open)}
-            >
-              {controlsOpen ? "Close artwork controls" : "Explore artwork"}
-              <ArrowUpRight size={16} aria-hidden="true" />
-            </button>
-            <MotionToggle className="hero-motion-toggle" />
-          </div>
-          {controlsOpen && (
-            <div className="artwork-pan-controls" id="artwork-pan-controls" aria-label="Move the artwork">
-              <button type="button" aria-label="Move artwork left" onClick={() => moveArtwork(-48, 0)}>
-                <ArrowLeft size={18} aria-hidden="true" />
-              </button>
-              <button type="button" aria-label="Move artwork up" onClick={() => moveArtwork(0, -48)}>
-                <ArrowUp size={18} aria-hidden="true" />
-              </button>
-              <button type="button" aria-label="Reset artwork position" onClick={resetArtwork}>
-                <RotateCcw size={16} aria-hidden="true" />
-                <span>Reset</span>
-              </button>
-              <button type="button" aria-label="Move artwork down" onClick={() => moveArtwork(0, 48)}>
-                <ArrowDown size={18} aria-hidden="true" />
-              </button>
-              <button type="button" aria-label="Move artwork right" onClick={() => moveArtwork(48, 0)}>
-                <ArrowRight size={18} aria-hidden="true" />
-              </button>
-            </div>
-          )}
-        </div>
+        <span className="hero-collage__outline hero-collage__outline--one" aria-hidden="true" />
+        <span className="hero-collage__outline hero-collage__outline--two" aria-hidden="true" />
+        {layers.map(({ image, className, depth }, index) => (
+          <HeroPhotoFrame
+            image={image}
+            className={className}
+            depth={depth}
+            index={index}
+            isMotionPaused={isMotionPaused}
+            pointerX={pointerX}
+            pointerY={pointerY}
+            key={image.src}
+          />
+        ))}
       </div>
 
       <a className="scroll-cue" href="#home-about">
-        Scroll to discover <ArrowDown size={15} aria-hidden="true" />
+        <span>Scroll to discover</span>
+        <ArrowDown size={15} aria-hidden="true" />
       </a>
-    </section>
+      <MotionToggle className="hero-motion-toggle" />
+    </motion.section>
   );
 }
 
@@ -508,7 +475,7 @@ export default function Home() {
       <HeroArtwork />
       <AboutSection />
       <CreditsStrip />
-      <ScrollReel images={stills.slice(5, 9)} />
+      <ScrollReel images={stills.slice(5, 9)} services={services} />
       <PrinciplesSection />
       <SelectedWork />
       <WorkGallery />

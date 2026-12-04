@@ -15,6 +15,16 @@ export function MotionProvider({ children }) {
       motionOverride === null ? "system" : motionOverride ? "pause" : "play";
   }, [motionOverride, paused]);
 
+  useEffect(() => {
+    const updateVisibility = () => {
+      document.documentElement.dataset.pageHidden = String(document.hidden);
+    };
+
+    updateVisibility();
+    document.addEventListener("visibilitychange", updateVisibility);
+    return () => document.removeEventListener("visibilitychange", updateVisibility);
+  }, []);
+
   function toggleMotion() {
     setMotionOverride(!paused);
   }

@@ -49,15 +49,20 @@ export default function ScrollThread() {
     if (!svg || !path || !progressPath || !marker) return undefined;
 
     const pathLength = path.getTotalLength();
+    let scaleX = 1;
+    let scaleY = 1;
     let active = true;
     let context;
     let refreshFrame;
 
+    const updateScale = () => {
+      scaleX = Math.max(svg.clientWidth, 1) / 120;
+      scaleY = Math.max(svg.clientHeight, 1) / 1000;
+    };
+
     const setProgress = (progress) => {
       const boundedProgress = Math.max(0, Math.min(1, progress));
       const point = path.getPointAtLength(pathLength * boundedProgress);
-      const scaleX = Math.max(svg.clientWidth, 1) / 120;
-      const scaleY = Math.max(svg.clientHeight, 1) / 1000;
 
       marker.setAttribute(
         "transform",
@@ -73,6 +78,7 @@ export default function ScrollThread() {
 
     progressPath.style.strokeDasharray = String(pathLength);
     progressPath.style.strokeDashoffset = String(pathLength);
+    updateScale();
     setProgress(getPageProgress());
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -102,6 +108,7 @@ export default function ScrollThread() {
         ? null
         : new ResizeObserver(() => {
             if (!active) return;
+            updateScale();
             if (paused || reducedMotion) {
               setProgress(getPageProgress());
               return;
@@ -109,6 +116,7 @@ export default function ScrollThread() {
             if (refreshFrame) window.cancelAnimationFrame(refreshFrame);
             refreshFrame = window.requestAnimationFrame(() => ScrollTrigger.refresh());
           });
+    resizeObserver?.observe(svg);
     resizeObserver?.observe(document.querySelector("#main") || document.body);
 
     return () => {

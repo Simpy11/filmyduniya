@@ -51,10 +51,8 @@ export default function WorkAtmosphere({ pageRef }) {
     if (!page || !atmosphere) return undefined;
 
     const canAnimate = !paused && !prefersReducedMotion;
-    const ambientTweens = [];
-    let context;
-    let pointerBindings = [];
-    let cleanupPointer = () => {};
+    const media = gsap.matchMedia(page);
+    let ambientTweens = [];
 
     const setMotionPaused = () => {
       const inactive = document.hidden || !canAnimate;
@@ -63,169 +61,205 @@ export default function WorkAtmosphere({ pageRef }) {
     };
 
     if (canAnimate) {
-      context = gsap.context(() => {
-        gsap.utils.toArray("[data-work-float]", atmosphere).forEach((element, index) => {
-          ambientTweens.push(
-            gsap.to(element, {
-              x: index % 2 === 0 ? 11 : -13,
-              y: index % 2 === 0 ? -19 : 16,
-              rotation: index % 2 === 0 ? -1.8 : 1.5,
-              duration: index % 2 === 0 ? 8 : 10,
-              ease: "sine.inOut",
-              repeat: -1,
-              yoyo: true,
-              delay: index * 0.55,
-            }),
-          );
-        });
+      media.add(
+        {
+          desktop: "(min-width: 761px)",
+          mobile: "(max-width: 760px)",
+        },
+        ({ conditions }) => {
+          const isDesktop = conditions.desktop;
+          const localAmbientTweens = [];
+          ambientTweens = localAmbientTweens;
 
-        gsap.utils.toArray("[data-work-scroll]", atmosphere).forEach((element, index) => {
-          gsap.fromTo(
-            element,
-            { y: 0, scale: 1 },
-            {
-              y: scrollDistances[index % scrollDistances.length],
-              scale: index % 2 === 0 ? 1.055 : 1.025,
+          gsap
+            .utils
+            .toArray("[data-work-float]", atmosphere)
+            .filter((element) => element.getClientRects().length > 0)
+            .forEach((element, index) => {
+              const distance = isDesktop ? 1 : 0.45;
+              localAmbientTweens.push(
+                gsap.to(element, {
+                  x: (index % 2 === 0 ? 11 : -13) * distance,
+                  y: (index % 2 === 0 ? -19 : 16) * distance,
+                  rotation: (index % 2 === 0 ? -1.8 : 1.5) * distance,
+                  duration: index % 2 === 0 ? 8 : 10,
+                  ease: "sine.inOut",
+                  repeat: -1,
+                  yoyo: true,
+                  delay: index * 0.55,
+                }),
+              );
+            });
+
+          const scrollTargets = gsap
+            .utils
+            .toArray("[data-work-scroll]", atmosphere)
+            .filter((element) => element.getClientRects().length > 0);
+          const scrollTimeline = gsap.timeline({
+            scrollTrigger: {
+              trigger: page,
+              start: "top top",
+              end: "bottom bottom",
+              scrub: isDesktop ? 0.35 : 0.2,
+            },
+          });
+          scrollTargets.forEach((element, index) => {
+            const distance = isDesktop ? 1 : 0.45;
+            scrollTimeline.to(
+              element,
+              {
+                y: scrollDistances[index % scrollDistances.length] * distance,
+                scale: 1 + (index % 2 === 0 ? 0.055 : 0.025) * distance,
+                ease: "none",
+                duration: 1,
+              },
+              0,
+            );
+          });
+
+          const openingFrames = gsap
+            .utils
+            .toArray(
+              ".work-atmosphere__plate--left-camera .work-atmosphere__float-layer, .work-atmosphere__plate--left-crew .work-atmosphere__float-layer, .work-atmosphere__plate--camera .work-atmosphere__float-layer",
+              atmosphere,
+            )
+            .filter((element) => element.getClientRects().length > 0);
+          if (openingFrames.length) {
+            gsap.fromTo(
+              openingFrames,
+              { opacity: 0.82, scale: 0.94 },
+              {
+                opacity: 1,
+                scale: 1,
+                duration: 1.15,
+                stagger: 0.12,
+                ease: "power3.out",
+              },
+            );
+          }
+
+          const intro = page.querySelector(".page-intro");
+          const introImage = intro?.querySelector(".page-intro-image");
+          const introBackdrop = intro?.querySelector(".page-intro-image-stack__back");
+          if (introImage) {
+            gsap.fromTo(
+              introImage,
+              { scale: 0.975, opacity: 0.72 },
+              {
+                scale: 1,
+                opacity: 1,
+                duration: 1.15,
+                delay: 0.12,
+                ease: "power3.out",
+              },
+            );
+            gsap.to(introImage, {
+              y: isDesktop ? -30 : -12,
+              scale: isDesktop ? 1.025 : 1.01,
               ease: "none",
               scrollTrigger: {
-                trigger: page,
+                trigger: intro,
                 start: "top top",
-                end: "bottom bottom",
-                scrub: 0.8,
-                invalidateOnRefresh: true,
+                end: "bottom top",
+                scrub: isDesktop ? 0.3 : 0.15,
               },
-            },
-          );
-        });
-
-        const openingFrames = gsap.utils.toArray(
-          ".work-atmosphere__plate--left-camera .work-atmosphere__float-layer, .work-atmosphere__plate--left-crew .work-atmosphere__float-layer, .work-atmosphere__plate--camera .work-atmosphere__float-layer",
-          atmosphere,
-        );
-        if (openingFrames.length) {
-          gsap.fromTo(
-            openingFrames,
-            { clipPath: "inset(8% 7% 8% 7%)", scale: 0.94 },
-            {
-              clipPath: "inset(0% 0% 0% 0%)",
-              scale: 1,
-              duration: 1.15,
-              stagger: 0.12,
-              ease: "power3.out",
-            },
-          );
-        }
-
-        const intro = page.querySelector(".page-intro");
-        const introImage = intro?.querySelector(".page-intro-image");
-        const introBackdrop = intro?.querySelector(".page-intro-image-stack__back");
-        if (introImage) {
-          gsap.fromTo(
-            introImage,
-            { clipPath: "inset(3% 2% 3% 2%)", opacity: 0.72 },
-            {
-              clipPath: "inset(0% 0% 0% 0%)",
-              opacity: 1,
-              duration: 1.15,
-              delay: 0.12,
-              ease: "power3.out",
-            },
-          );
-          gsap.to(introImage, {
-            y: -30,
-            scale: 1.025,
-            ease: "none",
-            scrollTrigger: {
-              trigger: intro,
-              start: "top top",
-              end: "bottom top",
-              scrub: 0.8,
-            },
-          });
-        }
-        if (introBackdrop) {
-          gsap.to(introBackdrop, {
-            y: 34,
-            ease: "none",
-            scrollTrigger: {
-              trigger: intro,
-              start: "top top",
-              end: "bottom top",
-              scrub: 1,
-            },
-          });
-        }
-
-        const stillsSection = page.querySelector(".work-stills");
-        const stillFrames = gsap.utils.toArray(".work-stills .still-button", page);
-        if (stillsSection && stillFrames.length) {
-          gsap.fromTo(
-            stillFrames,
-            { clipPath: "inset(4% 3% 4% 3%)", opacity: 0.78, scale: 0.975 },
-            {
-              clipPath: "inset(0% 0% 0% 0%)",
-              opacity: 1,
-              scale: 1,
-              duration: 0.85,
-              stagger: 0.065,
-              ease: "power2.out",
+            });
+          }
+          if (introBackdrop) {
+            gsap.to(introBackdrop, {
+              y: isDesktop ? 34 : 14,
+              ease: "none",
               scrollTrigger: {
-                trigger: stillsSection,
-                start: "top 78%",
-                once: true,
+                trigger: intro,
+                start: "top top",
+                end: "bottom top",
+                scrub: isDesktop ? 0.35 : 0.2,
               },
-            },
-          );
-        }
-      }, page);
+            });
+          }
 
-      if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
-        const pointerItems = Array.from(atmosphere.querySelectorAll("[data-work-pointer]"));
-        pointerBindings = pointerItems.map((element) => {
-          const depth = Number(element.dataset.depth) || 0.3;
-          return {
-            x: gsap.quickTo(element, "x", { duration: 0.9, ease: "power3.out" }),
-            y: gsap.quickTo(element, "y", { duration: 0.9, ease: "power3.out" }),
-            rotateX: gsap.quickTo(element, "rotationX", {
-              duration: 1.1,
-              ease: "power3.out",
-            }),
-            rotateY: gsap.quickTo(element, "rotationY", {
-              duration: 1.1,
-              ease: "power3.out",
-            }),
-            depth,
+          const stillsSection = page.querySelector(".work-stills");
+          const stillFrames = gsap.utils.toArray(".work-stills .still-button", page);
+          if (stillsSection && stillFrames.length) {
+            gsap.fromTo(
+              stillFrames,
+              { opacity: 0.78, scale: 0.975 },
+              {
+                opacity: 1,
+                scale: 1,
+                duration: 0.85,
+                stagger: 0.065,
+                ease: "power2.out",
+                scrollTrigger: {
+                  trigger: stillsSection,
+                  start: "top 78%",
+                  once: true,
+                },
+              },
+            );
+          }
+
+          let pointerCleanup = () => {};
+          if (isDesktop && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+            const pointerItems = Array.from(atmosphere.querySelectorAll("[data-work-pointer]"));
+            const pointerBindings = pointerItems.map((element) => {
+              const depth = Number(element.dataset.depth) || 0.3;
+              return {
+                x: gsap.quickTo(element, "x", { duration: 0.9, ease: "power3.out" }),
+                y: gsap.quickTo(element, "y", { duration: 0.9, ease: "power3.out" }),
+                rotateX: gsap.quickTo(element, "rotationX", {
+                  duration: 1.1,
+                  ease: "power3.out",
+                }),
+                rotateY: gsap.quickTo(element, "rotationY", {
+                  duration: 1.1,
+                  ease: "power3.out",
+                }),
+                depth,
+              };
+            });
+            let pointerFrame = 0;
+            let latestPointer = { x: 0, y: 0 };
+            const updatePointer = () => {
+              pointerFrame = 0;
+              pointerBindings.forEach((binding) => {
+                binding.x(latestPointer.x * binding.depth * 38);
+                binding.y(latestPointer.y * binding.depth * 28);
+                binding.rotateX(-latestPointer.y * binding.depth * 4);
+                binding.rotateY(latestPointer.x * binding.depth * 6);
+              });
+            };
+            const onPointerMove = (event) => {
+              latestPointer = {
+                x: (event.clientX / window.innerWidth - 0.5) * 2,
+                y: (event.clientY / window.innerHeight - 0.5) * 2,
+              };
+              if (!pointerFrame) pointerFrame = window.requestAnimationFrame(updatePointer);
+            };
+            const resetPointer = () => {
+              latestPointer = { x: 0, y: 0 };
+              if (pointerFrame) window.cancelAnimationFrame(pointerFrame);
+              updatePointer();
+            };
+            page.addEventListener("pointermove", onPointerMove, { passive: true });
+            page.addEventListener("pointerleave", resetPointer);
+            pointerCleanup = () => {
+              page.removeEventListener("pointermove", onPointerMove);
+              page.removeEventListener("pointerleave", resetPointer);
+              if (pointerFrame) window.cancelAnimationFrame(pointerFrame);
+              pointerBindings.forEach(({ x, y, rotateX, rotateY }) => {
+                [x, y, rotateX, rotateY].forEach((quickTo) => quickTo.tween?.kill());
+              });
+            };
+          }
+
+          setMotionPaused();
+          return () => {
+            pointerCleanup();
+            if (ambientTweens === localAmbientTweens) ambientTweens = [];
           };
-        });
-
-        const onPointerMove = (event) => {
-          const x = (event.clientX / window.innerWidth - 0.5) * 2;
-          const y = (event.clientY / window.innerHeight - 0.5) * 2;
-          pointerBindings.forEach((binding) => {
-            binding.x(x * binding.depth * 38);
-            binding.y(y * binding.depth * 28);
-            binding.rotateX(-y * binding.depth * 4);
-            binding.rotateY(x * binding.depth * 6);
-          });
-        };
-        const resetPointer = () => {
-          pointerBindings.forEach((binding) => {
-            binding.x(0);
-            binding.y(0);
-            binding.rotateX(0);
-            binding.rotateY(0);
-          });
-        };
-        page.addEventListener("pointermove", onPointerMove, { passive: true });
-        page.addEventListener("pointerleave", resetPointer);
-        cleanupPointer = () => {
-          page.removeEventListener("pointermove", onPointerMove);
-          page.removeEventListener("pointerleave", resetPointer);
-          pointerBindings.forEach(({ x, y, rotateX, rotateY }) => {
-            [x, y, rotateX, rotateY].forEach((quickTo) => quickTo.tween?.kill());
-          });
-        };
-      }
+        },
+      );
     }
 
     setMotionPaused();
@@ -233,9 +267,8 @@ export default function WorkAtmosphere({ pageRef }) {
 
     return () => {
       document.removeEventListener("visibilitychange", setMotionPaused);
-      cleanupPointer();
       page.classList.remove("work-page--motion-paused");
-      context?.revert();
+      media.revert();
     };
   }, [pageRef, paused, prefersReducedMotion]);
 

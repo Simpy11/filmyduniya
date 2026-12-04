@@ -104,6 +104,13 @@ export default function Preloader({ children }) {
     let exitTween;
     let animationContext;
 
+    const pauseAnimationsWhenHidden = () => {
+      const shouldPause = document.hidden;
+      animationContext?.getTweens().forEach((tween) => tween.paused(shouldPause));
+      completionTween?.paused(shouldPause);
+      exitTween?.paused(shouldPause);
+    };
+
     markPreloaderSeen();
     document.body.classList.add("preloader-active");
 
@@ -164,6 +171,8 @@ export default function Preloader({ children }) {
           onUpdate: renderProgress,
         });
       }, preloader);
+      document.addEventListener("visibilitychange", pauseAnimationsWhenHidden);
+      pauseAnimationsWhenHidden();
     }
 
     const minimumDuration = reducedMotion ? 300 : 1650;
@@ -203,13 +212,16 @@ export default function Preloader({ children }) {
               setVisible(false);
             },
           });
+          exitTween.paused(document.hidden);
         },
       });
+      completionTween.paused(document.hidden);
     });
 
     return () => {
       active = false;
       controller.abort();
+      document.removeEventListener("visibilitychange", pauseAnimationsWhenHidden);
       window.clearTimeout(minimumTimer);
       window.clearTimeout(finishTimer);
       progressTween?.kill();
