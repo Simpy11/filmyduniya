@@ -58,6 +58,7 @@ function HeroPhotoFrame({
   isMotionPaused,
   pointerX,
   pointerY,
+  rotation,
 }) {
   const x = useSpring(useTransform(pointerX, (value) => value * depth), {
     stiffness: 150,
@@ -76,20 +77,23 @@ function HeroPhotoFrame({
       style={{
         x: isMotionPaused ? 0 : x,
         y: isMotionPaused ? 0 : y,
+        rotate: rotation,
         animationDelay: `${index * 150}ms`,
         animationPlayState: isMotionPaused ? "paused" : "running",
       }}
     >
-      <div
-        className={`hero-collage__photo${index === 0 ? " hero-collage__photo--lead" : ""}`}
-        style={{ animationPlayState: isMotionPaused ? "paused" : "running" }}
-      >
-        <img
-          src={image.src}
-          alt={image.alt}
-          fetchPriority={index === 0 ? "high" : "auto"}
-          decoding="async"
-        />
+      <div className="hero-collage__float">
+        <div
+          className={`hero-collage__photo${index === 0 ? " hero-collage__photo--lead" : ""}`}
+          style={{ animationPlayState: isMotionPaused ? "paused" : "running" }}
+        >
+          <img
+            src={image.src}
+            alt={image.alt}
+            fetchPriority={index === 0 ? "high" : "auto"}
+            decoding="async"
+          />
+        </div>
       </div>
     </motion.figure>
   );
@@ -106,11 +110,28 @@ function HeroArtwork() {
     offset: ["start start", "end start"],
   });
   const exitOpacity = useTransform(scrollYProgress, [0.72, 1], [1, 0]);
+  const collageScale = useTransform(scrollYProgress, [0, 0.78, 1], [1, 1.035, 1.08]);
+  const collageScrollY = useTransform(scrollYProgress, [0, 1], [0, -28]);
+  const copyScrollY = useTransform(scrollYProgress, [0, 1], [0, -34]);
+  const copyScrollOpacity = useTransform(scrollYProgress, [0.55, 1], [1, 0.72]);
+  const copyX = useSpring(useTransform(pointerX, (value) => value * -3.5), {
+    stiffness: 120,
+    damping: 24,
+  });
+  const collageX = useSpring(useTransform(pointerX, (value) => value * 8), {
+    stiffness: 110,
+    damping: 24,
+  });
+  const collageY = useSpring(useTransform(pointerY, (value) => value * 6), {
+    stiffness: 110,
+    damping: 24,
+  });
   const isMotionPaused = paused || reduceMotion;
   const layers = [
-    { image: stills[5], className: "hero-collage__frame--lead", depth: 2 },
-    { image: stills[0], className: "hero-collage__frame--camera", depth: 7 },
-    { image: stills[3], className: "hero-collage__frame--crew", depth: 10 },
+    { image: stills[5], className: "hero-collage__frame--lead", depth: 2, rotation: -1.2 },
+    { image: stills[0], className: "hero-collage__frame--camera", depth: 8, rotation: 3.5 },
+    { image: stills[6], className: "hero-collage__frame--crew", depth: 10, rotation: -4 },
+    { image: stills[9], className: "hero-collage__frame--location", depth: 6, rotation: 2.5 },
   ];
 
   useEffect(() => {
@@ -132,12 +153,29 @@ function HeroArtwork() {
       ref={heroRef}
       aria-labelledby="home-title"
       style={isMotionPaused ? undefined : { opacity: exitOpacity }}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={() => {
+        pointerX.set(0);
+        pointerY.set(0);
+      }}
     >
-      <div className="immersive-hero-copy">
-        <p className="hero-kicker">
+      <motion.div
+        className="immersive-hero-copy"
+        style={
+          isMotionPaused
+            ? undefined
+            : { x: copyX, y: copyScrollY, opacity: copyScrollOpacity }
+        }
+      >
+        <motion.p
+          className="hero-kicker"
+          initial={isMotionPaused ? false : { opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.65, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
+        >
           <span className="hero-kicker__line" aria-hidden="true" />
           New Delhi · London
-        </p>
+        </motion.p>
         <motion.h1
           id="home-title"
           initial={isMotionPaused ? false : "hidden"}
@@ -148,7 +186,7 @@ function HeroArtwork() {
           }}
         >
           <motion.span
-            className="hero-title-line"
+            className="hero-title-mask"
             variants={{
               hidden: { opacity: 0, y: 34 },
               visible: {
@@ -158,10 +196,10 @@ function HeroArtwork() {
               },
             }}
           >
-            FILMING STORIES.
+            <span className="hero-title-line">FILMING STORIES.</span>
           </motion.span>
           <motion.span
-            className="hero-title-line hero-title-line--accent"
+            className="hero-title-mask"
             variants={{
               hidden: { opacity: 0, y: 34 },
               visible: {
@@ -171,36 +209,49 @@ function HeroArtwork() {
               },
             }}
           >
-            BUILDING WORLDS.
+            <span className="hero-title-line hero-title-line--accent">BUILDING WORLDS.</span>
           </motion.span>
         </motion.h1>
-        <p className="immersive-hero-lead">
+        <motion.p
+          className="immersive-hero-lead"
+          initial={isMotionPaused ? false : { opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.72, delay: 0.72, ease: [0.22, 1, 0.36, 1] }}
+        >
           International film and television production and line-production services across South
           Asia.
-        </p>
-        <nav className="immersive-hero-actions" aria-label="Featured pages">
+        </motion.p>
+        <motion.nav
+          className="immersive-hero-actions"
+          aria-label="Featured pages"
+          initial={isMotionPaused ? false : { opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.72, delay: 0.86, ease: [0.22, 1, 0.36, 1] }}
+        >
           <Link className="hero-cta-link" to="/work">
             Explore Our Work <ArrowUpRight size={17} aria-hidden="true" />
           </Link>
           <Link className="hero-cta-link" to="/services">
             Discover Our Services <ArrowUpRight size={17} aria-hidden="true" />
           </Link>
-        </nav>
-      </div>
+        </motion.nav>
+      </motion.div>
 
-      <div
+      <span className="hero-light-sweep" aria-hidden="true" />
+
+      <motion.div
         className="hero-collage"
         role="group"
         aria-label="Film crews and cinema cameras on location"
-        onPointerMove={handlePointerMove}
-        onPointerLeave={() => {
-          pointerX.set(0);
-          pointerY.set(0);
-        }}
+        style={
+          isMotionPaused
+            ? undefined
+            : { x: collageX, y: collageScrollY, scale: collageScale }
+        }
       >
         <span className="hero-collage__outline hero-collage__outline--one" aria-hidden="true" />
         <span className="hero-collage__outline hero-collage__outline--two" aria-hidden="true" />
-        {layers.map(({ image, className, depth }, index) => (
+        {layers.map(({ image, className, depth, rotation }, index) => (
           <HeroPhotoFrame
             image={image}
             className={className}
@@ -209,10 +260,11 @@ function HeroArtwork() {
             isMotionPaused={isMotionPaused}
             pointerX={pointerX}
             pointerY={pointerY}
+            rotation={rotation}
             key={image.src}
           />
         ))}
-      </div>
+      </motion.div>
 
       <a className="scroll-cue" href="#home-about">
         <span>Scroll to discover</span>
@@ -261,8 +313,7 @@ function AboutSection() {
 function CreditsStrip() {
   const creditNames = films.map((film) => film.title);
   return (
-    <section className="credits-strip organic-boundary-parent" aria-label="Selected production credits">
-      <OrganicBoundary tone="cream" variant={1} />
+    <section className="credits-strip" aria-label="Selected production credits">
       <p className="credits-strip-label">Selected production credits</p>
       <div className="credits-strip-window">
         <div className="credits-strip-track" aria-hidden="true">
@@ -284,8 +335,14 @@ function PrinciplesSection() {
       <OrganicBoundary tone="cream" variant={2} />
       <div className="section-wrap">
         <div className="principles-heading">
-          <p className="eyebrow">Production approach</p>
-          <h2>Seven decisions shape a production.</h2>
+          <p className="eyebrow">
+            <span>Production approach</span>
+            <span>01 / 07</span>
+          </p>
+          <h2>
+            Seven decisions
+            <span> shape a production.</span>
+          </h2>
         </div>
         <div className="principles-list">
           {principles.map((principle, index) => (
@@ -293,9 +350,14 @@ function PrinciplesSection() {
               <summary>
                 <span className="principle-number">{String(index + 1).padStart(2, "0")}</span>
                 <span className="principle-title">{principle.title}</span>
-                <ArrowUpRight size={18} aria-hidden="true" />
+                <span className="principle-action" aria-hidden="true">
+                  <ArrowUpRight size={16} />
+                </span>
               </summary>
-              <p>{principle.detail}</p>
+              <p>
+                <span className="principle-detail-line" aria-hidden="true" />
+                {principle.detail}
+              </p>
             </details>
           ))}
         </div>

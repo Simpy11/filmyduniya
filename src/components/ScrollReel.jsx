@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { OrganicBoundary } from "./ScrollThread.jsx";
 import { SectionHeading } from "./Site.jsx";
 import { useMotion } from "./MotionContext.jsx";
 
@@ -340,12 +339,11 @@ export default function ScrollReel({ images, services }) {
 
   return (
     <section
-      className={`production-reel section-paper home-thread-light organic-boundary-parent${paused ? " is-static" : ""}`}
+      className={`production-reel section-paper home-thread-light${paused ? " is-static" : ""}`}
       id="production-reel"
       ref={sectionRef}
       aria-labelledby="production-reel-title"
     >
-      <OrganicBoundary tone="forest" variant={2} />
       <div className="section-wrap production-reel-heading">
         <SectionHeading
           id="production-reel-title"
